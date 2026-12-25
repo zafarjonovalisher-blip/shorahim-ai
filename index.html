@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHORAHIM AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#050914;color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ text-align:center;padding:25px;
+ color:#29baff;font-size:30px;
+ font-weight:bold;letter-spacing:5px;
+}
+.status{text-align:center;color:#56dba7}
+main{max-width:800px;margin:25px auto;padding:15px}
+.core{
+ width:145px;height:145px;border-radius:50%;
+ margin:25px auto;
+ border:3px solid #20aaff;
+ box-shadow:0 0 35px #087fc1;
+ display:flex;align-items:center;justify-content:center;
+ color:#39c3ff;font-size:35px;
+ animation:pulse 3s infinite;
+}
+@keyframes pulse{
+ 50%{box-shadow:0 0 65px #087fc1}
+}
+#chat{
+ height:45vh;min-height:260px;overflow-y:auto;
+ background:#0b1425;border:1px solid #17466d;
+ border-radius:15px;padding:15px;
+}
+.msg{
+ padding:13px;margin:10px 0;
+ border-radius:10px;line-height:1.5;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
+.user{background:#12385b}
+.ai{background:#152234}
+.controls{display:flex;gap:8px;margin-top:12px}
+input{
+ flex:1;min-width:0;padding:14px;
+ background:#101e32;color:white;
+ border:1px solid #2479ac;border-radius:10px;
+}
+button{
+ padding:13px;background:#087fc1;
+ color:white;border:0;border-radius:10px;
+ cursor:pointer;
+}
+button:disabled{opacity:.5}
+footer{text-align:center;color:#68859e;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+
+<header>SHORAHIM AI</header>
+<div class="status">● PERSONAL AI SYSTEM</div>
+
+<main>
+<div class="core">AI</div>
+
+<div id="chat">
+ <div class="msg ai">
+ Salom, Alisher! Men Shorahim.
+ Bugun qanday yordam beray?
+ </div>
+</div>
+
+<div class="controls">
+ <input id="message" placeholder="Shorahimga yoz...">
+ <button id="send" onclick="sendMessage()">Yuborish</button>
+</div>
+
+<div class="controls">
+ <button onclick="listen()">🎤 Gapirish</button>
+ <button onclick="toggleVoice()" id="voiceBtn">🔊 Ovoz ON</button>
+</div>
+</main>
+
+<footer>SHORAHIM AI · Created by Alisher Zafarjonov</footer>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+
+let voiceEnabled = true;
+const sessionId = "alisher";
+
+function addMessage(text,type){
+ const div=document.createElement("div");
+ div.className="msg "+type;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+async function sendMessage(){
+ const message=input.value.trim();
+ if(!message)return;
+
+ input.value="";
+ addMessage(message,"user");
+
+ const button=document.getElementById("send");
+ button.disabled=true;
+
+ try{
+  const response=await fetch("/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    message:message,
+    session_id:sessionId
+   })
+  });
+
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Xatolik");
+
+  addMessage(data.answer,"ai");
+
+  if(voiceEnabled){
+   await playVoice(data.answer);
+  }
+
+ }catch(error){
+  addMessage("Xatolik: "+error.message,"ai");
+ }finally{
+  button.disabled=false;
+ }
+}
+
+async function playVoice(text){
+ try{
+  const response=await fetch("/speak",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    message:text,
+    session_id:sessionId
+   })
+  });
+
+  if(!response.ok)throw new Error("Ovoz xizmati ishlamadi");
+
+  const blob=await response.blob();
+  const audioUrl=URL.createObjectURL(blob);
+  const audio=new Audio(audioUrl);
+
+  audio.onended=()=>URL.revokeObjectURL(audioUrl);
+  await audio.play();
+
+ }catch(error){
+  addMessage("Ovoz: "+error.message,"ai");
+ }
+}
+
+function toggleVoice(){
+ voiceEnabled=!voiceEnabled;
+ document.getElementById("voiceBtn").textContent=
+  voiceEnabled?"🔊 Ovoz ON":"🔇 Ovoz OFF";
+}
+
+function listen(){
+ const SpeechRecognition=
+  window.SpeechRecognition||
+  window.webkitSpeechRecognition;
+
+ if(!SpeechRecognition){
+  alert("Mikrofon uchun Chrome yoki Edge brauzerini ishlating.");
+  return;
+ }
+
+ const recognition=new SpeechRecognition();
+ recognition.lang="uz-UZ";
+ recognition.interimResults=false;
+
+ recognition.onresult=(event)=>{
+  input.value=event.results[0][0].transcript;
+  sendMessage();
+ };
+
+ recognition.onerror=()=>{
+  alert("Mikrofon ishlamadi yoki ovozni taniy olmadi.");
+ };
+
+ recognition.start();
+}
+
+input.addEventListener("keydown",event=>{
+ if(event.key==="Enter")sendMessage();
+});
+</script>
+</body>
+</html>
